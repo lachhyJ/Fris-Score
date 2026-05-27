@@ -1,13 +1,14 @@
 using FrisScore.Core.Entities;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace FrisScore.Core.Data;
 
-public class FrisScoreDbContext : DbContext {
+public class FrisScoreDbContext : IdentityDbContext<User, IdentityRole<int>, int> {
     public FrisScoreDbContext(DbContextOptions<FrisScoreDbContext> options) : base(options) { }
 
     public DbSet<Team> Teams { get; set; }
-    public DbSet<User> Users { get; set; }
     public DbSet<UserTeam> UserTeams { get; set; }
     public DbSet<Event> Events { get; set; }
     public DbSet<Training> Trainings { get; set; }
@@ -17,6 +18,8 @@ public class FrisScoreDbContext : DbContext {
     public DbSet<TournamentTeam> TournamentTeams { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) {
+        base.OnModelCreating(modelBuilder);
+
         modelBuilder.Entity<UserTeam>()
             .HasIndex(ut => new { ut.UserId, ut.TeamId, ut.StartDate })
             .IsUnique();

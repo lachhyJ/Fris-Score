@@ -29,15 +29,6 @@ public class UsersController : ControllerBase {
         return new UserDto(user.Id, user.Name);
     }
 
-    [HttpPost]
-    public async Task<ActionResult<UserDto>> CreateUser(CreateUserDto dto) {
-        var user = new User { Name = dto.Name };
-        _context.Users.Add(user);
-        await _context.SaveChangesAsync();
-        var result = new UserDto(user.Id, user.Name);
-        return CreatedAtAction(nameof(GetUser), new { id = user.Id }, result);
-    }
-
     [HttpPut("{id}")]
     public async Task<ActionResult<UserDto>> UpdateUser(int id, UpdateUserDto dto) {
         var user = await _context.Users.FindAsync(id);
