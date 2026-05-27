@@ -1,11 +1,13 @@
 using FrisScore.API.DTOs;
 using FrisScore.Core.Data;
 using FrisScore.Core.Entities;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace FrisScore.API.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class GamesController : ControllerBase {
