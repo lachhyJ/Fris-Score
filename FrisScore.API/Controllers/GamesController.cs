@@ -1,4 +1,6 @@
 using FrisScore.API.DTOs;
+using FrisScore.API.Extensions;
+using FrisScore.API.Services;
 using FrisScore.Core.Data;
 using FrisScore.Core.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -12,9 +14,11 @@ namespace FrisScore.API.Controllers;
 [Route("api/[controller]")]
 public class GamesController : ControllerBase {
     private readonly FrisScoreDbContext _context;
+    private readonly TeamAuthorizationService _teamAuth;
 
-    public GamesController(FrisScoreDbContext context) {
+    public GamesController(FrisScoreDbContext context, TeamAuthorizationService teamAuth) {
         _context = context;
+        _teamAuth = teamAuth;
     }
 
     [HttpGet]
@@ -33,6 +37,10 @@ public class GamesController : ControllerBase {
 
     [HttpPost]
     public async Task<ActionResult<GameDto>> CreateGame(CreateGameDto dto) {
+        var role = await _teamAuth.GetRoleForEventAsync(User.GetUserId(), dto.EventId);
+        if (role is not (UserRole.TeamManager or UserRole.Admin))
+            return Forbid();
+
         var game = new Game {
             EventId = dto.EventId,
             TournamentTeamId = dto.TournamentTeamId,
@@ -50,6 +58,11 @@ public class GamesController : ControllerBase {
     public async Task<ActionResult<GameDto>> UpdateGame(int eventId, UpdateGameDto dto) {
         var game = await _context.Games.FindAsync(eventId);
         if (game == null) return NotFound();
+
+        var role = await _teamAuth.GetRoleForEventAsync(User.GetUserId(), eventId);
+        if (role is not (UserRole.TeamManager or UserRole.Admin))
+            return Forbid();
+
         game.Opponent = dto.Opponent;
         game.TimeCap = dto.TimeCap;
         game.ScoreCap = dto.ScoreCap;
@@ -61,6 +74,11 @@ public class GamesController : ControllerBase {
     public async Task<IActionResult> DeleteGame(int eventId) {
         var game = await _context.Games.FindAsync(eventId);
         if (game == null) return NotFound();
+
+        var role = await _teamAuth.GetRoleForEventAsync(User.GetUserId(), eventId);
+        if (role is not (UserRole.TeamManager or UserRole.Admin))
+            return Forbid();
+
         _context.Games.Remove(game);
         await _context.SaveChangesAsync();
         return NoContent();

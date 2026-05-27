@@ -1,4 +1,6 @@
 using FrisScore.API.DTOs;
+using FrisScore.API.Extensions;
+using FrisScore.API.Services;
 using FrisScore.Core.Data;
 using FrisScore.Core.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -12,9 +14,11 @@ namespace FrisScore.API.Controllers;
 [Route("api/[controller]")]
 public class AttendancesController : ControllerBase {
     private readonly FrisScoreDbContext _context;
+    private readonly TeamAuthorizationService _teamAuth;
 
-    public AttendancesController(FrisScoreDbContext context) {
+    public AttendancesController(FrisScoreDbContext context, TeamAuthorizationService teamAuth) {
         _context = context;
+        _teamAuth = teamAuth;
     }
 
     [HttpGet]
@@ -33,6 +37,15 @@ public class AttendancesController : ControllerBase {
 
     [HttpPost]
     public async Task<ActionResult<AttendanceDto>> CreateAttendance(CreateAttendanceDto dto) {
+        var userId = User.GetUserId();
+
+        // Users can only mark their own attendance
+        if (dto.UserId != userId) return Forbid();
+
+        // Must be a member of the team
+        var role = await _teamAuth.GetRoleForEventAsync(userId, dto.EventId);
+        if (role is null) return Forbid();
+
         var attendance = new Attendance {
             EventId = dto.EventId,
             UserId = dto.UserId,
@@ -50,6 +63,14 @@ public class AttendancesController : ControllerBase {
     public async Task<ActionResult<AttendanceDto>> UpdateAttendance(int id, UpdateAttendanceDto dto) {
         var attendance = await _context.Attendances.FindAsync(id);
         if (attendance == null) return NotFound();
+
+        var userId = User.GetUserId();
+        var isOwner = attendance.UserId == userId;
+        var role = await _teamAuth.GetRoleForEventAsync(userId, attendance.EventId);
+        var isCoach = role is UserRole.Coach or UserRole.Admin;
+
+        if (!isOwner && !isCoach) return Forbid();
+
         attendance.Status = dto.Status;
         attendance.MarkedByUser = dto.MarkedByUser;
         attendance.MarkedByCoach = dto.MarkedByCoach;
@@ -61,6 +82,14 @@ public class AttendancesController : ControllerBase {
     public async Task<IActionResult> DeleteAttendance(int id) {
         var attendance = await _context.Attendances.FindAsync(id);
         if (attendance == null) return NotFound();
+
+        var userId = User.GetUserId();
+        var isOwner = attendance.UserId == userId;
+        var role = await _teamAuth.GetRoleForEventAsync(userId, attendance.EventId);
+        var isCoach = role is UserRole.Coach or UserRole.Admin;
+
+        if (!isOwner && !isCoach) return Forbid();
+
         _context.Attendances.Remove(attendance);
         await _context.SaveChangesAsync();
         return NoContent();

@@ -30,6 +30,7 @@ builder.Services.AddAuthentication(options => {
         options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
     })
     .AddJwtBearer(options => {
+        options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters {
             ValidateIssuer = true,
             ValidateAudience = true,
@@ -44,7 +45,16 @@ builder.Services.AddAuthentication(options => {
 
 builder.Services.AddAuthorization();
 builder.Services.AddScoped<JwtService>();
+builder.Services.AddScoped<TeamAuthorizationService>();
 builder.Services.AddControllers();
+
+builder.Services.AddCors(options => {
+    options.AddPolicy("FrisScoreUI", policy => {
+        policy.WithOrigins(builder.Configuration["Cors:AllowedOrigin"]!)
+              .AllowAnyHeader()
+              .AllowAnyMethod();
+    });
+});
 
 var app = builder.Build();
 
@@ -54,6 +64,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseCors("FrisScoreUI");
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
