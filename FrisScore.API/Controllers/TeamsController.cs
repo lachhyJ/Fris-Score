@@ -1,3 +1,4 @@
+using FrisScore.API.DTOs;
 using FrisScore.Core.Data;
 using FrisScore.Core.Entities;
 using Microsoft.AspNetCore.Mvc;
@@ -15,21 +16,25 @@ public class TeamsController : ControllerBase {
     }
 
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<Team>>> GetTeams() {
-        return await _context.Teams.ToListAsync();
+    public async Task<ActionResult<IEnumerable<TeamDto>>> GetTeams() {
+        return await _context.Teams
+            .Select(t => new TeamDto(t.Id, t.Name))
+            .ToListAsync();
     }
 
     [HttpGet("{id}")]
-    public async Task<ActionResult<Team>> GetTeam(int id) {
+    public async Task<ActionResult<TeamDto>> GetTeam(int id) {
         var team = await _context.Teams.FindAsync(id);
         if (team == null) return NotFound();
-        return team;
+        return new TeamDto(team.Id, team.Name);
     }
 
     [HttpPost]
-    public async Task<ActionResult<Team>> CreateTeam(Team team) {
+    public async Task<ActionResult<TeamDto>> CreateTeam(CreateTeamDto dto) {
+        var team = new Team { Name = dto.Name };
         _context.Teams.Add(team);
         await _context.SaveChangesAsync();
-        return CreatedAtAction(nameof(GetTeam), new { id = team.Id }, team);
+        var result = new TeamDto(team.Id, team.Name);
+        return CreatedAtAction(nameof(GetTeam), new { id = team.Id }, result);
     }
 }
