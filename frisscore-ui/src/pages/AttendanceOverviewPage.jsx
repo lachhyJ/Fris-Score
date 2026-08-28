@@ -33,9 +33,10 @@ export function AttendanceOverviewPage() {
   useEffect(() => {
     async function loadSessions() {
       try {
-        const data = await api.get('/api/trainingsessions')
-        setSessions(data ?? [])
-        if (data?.length > 0) setSelectedSession(data[0].id.toString())
+        const events = await api.get('/api/events')
+        const data = (events ?? []).filter(e => e.type === 'Training')
+        setSessions(data)
+        if (data.length > 0) setSelectedSession(data[0].id.toString())
       } catch (err) {
         setError(err.message)
       } finally {
@@ -48,7 +49,7 @@ export function AttendanceOverviewPage() {
   useEffect(() => {
     if (!selectedSession) return
     setRecordsLoading(true)
-    api.get(`/api/attendance?sessionId=${selectedSession}`)
+    api.get(`/api/attendances?eventId=${selectedSession}`)
       .then(data => setRecords(data ?? []))
       .catch(err => setError(err.message))
       .finally(() => setRecordsLoading(false))
@@ -77,7 +78,7 @@ export function AttendanceOverviewPage() {
               <SelectContent>
                 {sessions.map(s => (
                   <SelectItem key={s.id} value={s.id.toString()}>
-                    {s.title ?? 'Training'} — {formatDate(s.date ?? s.startTime)}
+                    {(s.title || 'Training')} — {formatDate(s.startTime)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -87,10 +88,10 @@ export function AttendanceOverviewPage() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">
-                {currentSession?.title ?? 'Training Session'}
+                {currentSession?.title || 'Training Session'}
                 {currentSession && (
                   <span className="text-muted-foreground font-normal ml-2">
-                    {formatDate(currentSession.date ?? currentSession.startTime)}
+                    {formatDate(currentSession.startTime)}
                   </span>
                 )}
               </CardTitle>

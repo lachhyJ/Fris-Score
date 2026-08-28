@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Serialization;
 using FrisScore.API.Services;
 using FrisScore.Core.Data;
 using FrisScore.Core.Entities;
@@ -46,7 +47,9 @@ builder.Services.AddAuthentication(options => {
 builder.Services.AddAuthorization();
 builder.Services.AddScoped<JwtService>();
 builder.Services.AddScoped<TeamAuthorizationService>();
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(o =>
+        o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddCors(options => {
     options.AddPolicy("FrisScoreUI", policy => {

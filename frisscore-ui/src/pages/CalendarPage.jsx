@@ -6,12 +6,12 @@ import { Separator } from '@/components/ui/separator'
 
 const EVENT_TYPE_LABELS = {
   Training: 'Training',
-  TournamentGame: 'Game',
+  Game: 'Game',
 }
 
 const EVENT_TYPE_VARIANTS = {
   Training: 'secondary',
-  TournamentGame: 'default',
+  Game: 'default',
 }
 
 function formatDate(dateStr) {
@@ -37,15 +37,18 @@ export function CalendarPage() {
   useEffect(() => {
     async function load() {
       try {
-        // TODO: replace with actual events endpoint when built
-        const [training, games] = await Promise.all([
-          api.get('/api/trainingsessions'),
-          api.get('/api/tournamentgames'),
+        const [events, games] = await Promise.all([
+          api.get('/api/events'),
+          api.get('/api/games'),
         ])
-        const combined = [
-          ...(training ?? []).map(t => ({ ...t, _type: 'Training' })),
-          ...(games ?? []).map(g => ({ ...g, _type: 'TournamentGame' })),
-        ].sort((a, b) => new Date(a.date ?? a.startTime) - new Date(b.date ?? b.startTime))
+        const gamesByEvent = new Map((games ?? []).map(g => [g.eventId, g]))
+        const combined = (events ?? [])
+          .map(e => ({
+            ...e,
+            _type: e.type === 'Game' ? 'Game' : 'Training',
+            opponent: gamesByEvent.get(e.id)?.opponent,
+          }))
+          .sort((a, b) => new Date(a.startTime) - new Date(b.startTime))
         setEvents(combined)
       } catch (err) {
         setError(err.message)
@@ -78,7 +81,9 @@ export function CalendarPage() {
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between gap-2">
                 <CardTitle className="text-base">
-                  {event._type === 'Training' ? (event.title ?? 'Training Session') : (event.opponent ?? 'Tournament Game')}
+                  {event._type === 'Game'
+                    ? (event.opponent ? `vs ${event.opponent}` : (event.title || 'Game'))
+                    : (event.title || 'Training Session')}
                 </CardTitle>
                 <Badge variant={EVENT_TYPE_VARIANTS[event._type]}>
                   {EVENT_TYPE_LABELS[event._type]}
@@ -86,9 +91,8 @@ export function CalendarPage() {
               </div>
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground flex gap-4">
-              <span>{formatDate(event.date ?? event.startTime)}</span>
-              <span>{formatTime(event.date ?? event.startTime)}</span>
-              {event.location && <span>📍 {event.location}</span>}
+              <span>{formatDate(event.startTime)}</span>
+              <span>{formatTime(event.startTime)}</span>
             </CardContent>
           </Card>
         ))}

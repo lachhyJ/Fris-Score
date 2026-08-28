@@ -33,14 +33,14 @@ export function AttendancePage() {
   useEffect(() => {
     async function load() {
       try {
-        const [s, a] = await Promise.all([
-          api.get('/api/trainingsessions'),
-          api.get(`/api/attendance?userId=${user.id}`),
+        const [events, a] = await Promise.all([
+          api.get('/api/events'),
+          api.get(`/api/attendances?userId=${user.id}`),
         ])
-        setSessions(s ?? [])
+        setSessions((events ?? []).filter(e => e.type === 'Training'))
         const map = {}
         for (const entry of a ?? []) {
-          map[entry.trainingSessionId] = entry.status
+          map[entry.eventId] = entry.status
         }
         setAttendance(map)
       } catch (err) {
@@ -52,16 +52,18 @@ export function AttendancePage() {
     load()
   }, [user.id])
 
-  async function markAttendance(sessionId, status) {
-    setSaving(prev => ({ ...prev, [sessionId]: true }))
+  async function markAttendance(eventId, status) {
+    setSaving(prev => ({ ...prev, [eventId]: true }))
     try {
-      await api.post('/api/attendance', { trainingSessionId: sessionId, userId: user.id, status })
-      setAttendance(prev => ({ ...prev, [sessionId]: status }))
+      await api.post('/api/attendances', {
+        eventId, userId: user.id, status, markedByUser: true, markedByCoach: false,
+      })
+      setAttendance(prev => ({ ...prev, [eventId]: status }))
     } catch (err) {
       // TODO: surface error inline per row
       console.error(err)
     } finally {
-      setSaving(prev => ({ ...prev, [sessionId]: false }))
+      setSaving(prev => ({ ...prev, [eventId]: false }))
     }
   }
 
@@ -81,8 +83,8 @@ export function AttendancePage() {
           return (
             <Card key={session.id}>
               <CardHeader className="pb-2">
-                <CardTitle className="text-base">{session.title ?? 'Training Session'}</CardTitle>
-                <p className="text-sm text-muted-foreground">{formatDate(session.date ?? session.startTime)}</p>
+                <CardTitle className="text-base">{session.title || 'Training Session'}</CardTitle>
+                <p className="text-sm text-muted-foreground">{formatDate(session.startTime)}</p>
               </CardHeader>
               <CardContent>
                 <div className="flex items-center gap-2 flex-wrap">

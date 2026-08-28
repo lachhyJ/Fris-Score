@@ -21,18 +21,24 @@ public class AttendancesController : ControllerBase {
         _teamAuth = teamAuth;
     }
 
+    // Projects an Attendance (with User joined) to the response DTO.
+    private static readonly System.Linq.Expressions.Expression<Func<Attendance, AttendanceDto>> ToDto =
+        a => new AttendanceDto(a.Id, a.EventId, a.UserId, a.Status, a.MarkedByUser, a.MarkedByCoach, a.User.Name);
+
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<AttendanceDto>>> GetAttendances() {
-        return await _context.Attendances
-            .Select(a => new AttendanceDto(a.Id, a.EventId, a.UserId, a.Status, a.MarkedByUser, a.MarkedByCoach))
-            .ToListAsync();
+    public async Task<ActionResult<IEnumerable<AttendanceDto>>> GetAttendances(
+        [FromQuery] int? eventId, [FromQuery] int? userId) {
+        var query = _context.Attendances.AsQueryable();
+        if (eventId is not null) query = query.Where(a => a.EventId == eventId);
+        if (userId is not null) query = query.Where(a => a.UserId == userId);
+        return await query.Select(ToDto).ToListAsync();
     }
 
     [HttpGet("{id}")]
     public async Task<ActionResult<AttendanceDto>> GetAttendance(int id) {
-        var attendance = await _context.Attendances.FindAsync(id);
-        if (attendance == null) return NotFound();
-        return new AttendanceDto(attendance.Id, attendance.EventId, attendance.UserId, attendance.Status, attendance.MarkedByUser, attendance.MarkedByCoach);
+        var dto = await _context.Attendances.Where(a => a.Id == id).Select(ToDto).FirstOrDefaultAsync();
+        if (dto == null) return NotFound();
+        return dto;
     }
 
     [HttpPost]
@@ -46,6 +52,18 @@ public class AttendancesController : ControllerBase {
         var role = await _teamAuth.GetRoleForEventAsync(userId, dto.EventId);
         if (role is null) return Forbid();
 
+        // Upsert: one row per (EventId, UserId) — re-marking updates the existing row.
+        var existing = await _context.Attendances
+            .FirstOrDefaultAsync(a => a.EventId == dto.EventId && a.UserId == dto.UserId);
+
+        if (existing is not null) {
+            existing.Status = dto.Status;
+            existing.MarkedByUser = dto.MarkedByUser;
+            existing.MarkedByCoach = dto.MarkedByCoach;
+            await _context.SaveChangesAsync();
+            return await GetAttendance(existing.Id);
+        }
+
         var attendance = new Attendance {
             EventId = dto.EventId,
             UserId = dto.UserId,
@@ -55,7 +73,7 @@ public class AttendancesController : ControllerBase {
         };
         _context.Attendances.Add(attendance);
         await _context.SaveChangesAsync();
-        var result = new AttendanceDto(attendance.Id, attendance.EventId, attendance.UserId, attendance.Status, attendance.MarkedByUser, attendance.MarkedByCoach);
+        var result = await _context.Attendances.Where(a => a.Id == attendance.Id).Select(ToDto).FirstAsync();
         return CreatedAtAction(nameof(GetAttendance), new { id = attendance.Id }, result);
     }
 
@@ -75,7 +93,7 @@ public class AttendancesController : ControllerBase {
         attendance.MarkedByUser = dto.MarkedByUser;
         attendance.MarkedByCoach = dto.MarkedByCoach;
         await _context.SaveChangesAsync();
-        return new AttendanceDto(attendance.Id, attendance.EventId, attendance.UserId, attendance.Status, attendance.MarkedByUser, attendance.MarkedByCoach);
+        return await _context.Attendances.Where(a => a.Id == id).Select(ToDto).FirstAsync();
     }
 
     [HttpDelete("{id}")]
