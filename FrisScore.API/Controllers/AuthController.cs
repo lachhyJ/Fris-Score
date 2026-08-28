@@ -30,7 +30,7 @@ public class AuthController : ControllerBase {
         if (!result.Succeeded)
             return BadRequest(result.Errors.Select(e => e.Description));
 
-        var token = _jwtService.GenerateToken(user);
+        var token = await _jwtService.GenerateTokenAsync(user);
         return Ok(new AuthResponseDto(token, user.Id, user.Name, user.Email!));
     }
 
@@ -41,7 +41,7 @@ public class AuthController : ControllerBase {
         if (user is null || !await _userManager.CheckPasswordAsync(user, dto.Password))
             return Unauthorized("Invalid email or password.");
 
-        var token = _jwtService.GenerateToken(user);
+        var token = await _jwtService.GenerateTokenAsync(user);
         return Ok(new AuthResponseDto(token, user.Id, user.Name, user.Email!));
     }
 }
