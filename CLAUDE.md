@@ -3,8 +3,8 @@
 ## Project
 Ultimate frisbee club management app — calendar, attendance, teams, tournaments, games.
 Personal project and portfolio piece. C# ASP.NET Core Web API (.NET 10) backend with a
-React + Vite frontend (`frisscore-ui/`). GitHub: github.com/lachhyJ/FrisScore (backend is
-tracked; `frisscore-ui/` is currently untracked — see Project-specific overrides).
+React + Vite frontend (`frisscore-ui/`), both tracked in one repo (monorepo).
+GitHub: github.com/lachhyJ/FrisScore.
 
 ## Structure
 - `FrisScore.slnx` — solution root (note: `.slnx`, not `.sln`).
@@ -69,8 +69,3 @@ where):
 
 `session-template.md` is the end-of-session update ritual. When told "update the docs" with
 no other target named, default here and follow it. Ask before writing.
-
-## Project-specific overrides
-- `frisscore-ui/` is untracked in git as of Aug 2026 — confirm with Lachlan whether it
-  should be committed to this repo or split out, before putting frontend work under version
-  control.
