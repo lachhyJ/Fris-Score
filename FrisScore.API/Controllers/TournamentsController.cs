@@ -1,4 +1,6 @@
 using FrisScore.API.DTOs;
+using FrisScore.API.Extensions;
+using FrisScore.API.Services;
 using FrisScore.Core.Data;
 using FrisScore.Core.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -12,10 +14,17 @@ namespace FrisScore.API.Controllers;
 [Route("api/[controller]")]
 public class TournamentsController : ControllerBase {
     private readonly FrisScoreDbContext _context;
+    private readonly TeamAuthorizationService _teamAuth;
 
-    public TournamentsController(FrisScoreDbContext context) {
+    public TournamentsController(FrisScoreDbContext context, TeamAuthorizationService teamAuth) {
         _context = context;
+        _teamAuth = teamAuth;
     }
+
+    // Tournaments are global rather than team-owned, so the check is "is this user an
+    // organiser on any team", not "on team X".
+    private Task<bool> IsOrganiserAsync() =>
+        _teamAuth.HasRoleOnAnyTeamAsync(User.GetUserId(), UserRole.TeamManager, UserRole.Admin);
 
     [HttpGet]
     public async Task<ActionResult<IEnumerable<TournamentDto>>> GetTournaments() {
@@ -33,6 +42,8 @@ public class TournamentsController : ControllerBase {
 
     [HttpPost]
     public async Task<ActionResult<TournamentDto>> CreateTournament(CreateTournamentDto dto) {
+        if (!await IsOrganiserAsync()) return Forbid();
+
         var tournament = new Tournament {
             Name = dto.Name,
             Location = dto.Location,
@@ -49,6 +60,9 @@ public class TournamentsController : ControllerBase {
     public async Task<ActionResult<TournamentDto>> UpdateTournament(int id, UpdateTournamentDto dto) {
         var tournament = await _context.Tournaments.FindAsync(id);
         if (tournament == null) return NotFound();
+
+        if (!await IsOrganiserAsync()) return Forbid();
+
         tournament.Name = dto.Name;
         tournament.Location = dto.Location;
         tournament.StartDate = dto.StartDate;
@@ -61,6 +75,9 @@ public class TournamentsController : ControllerBase {
     public async Task<IActionResult> DeleteTournament(int id) {
         var tournament = await _context.Tournaments.FindAsync(id);
         if (tournament == null) return NotFound();
+
+        if (!await IsOrganiserAsync()) return Forbid();
+
         _context.Tournaments.Remove(tournament);
         await _context.SaveChangesAsync();
         return NoContent();

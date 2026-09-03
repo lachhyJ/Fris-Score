@@ -1,4 +1,6 @@
 using FrisScore.API.DTOs;
+using FrisScore.API.Extensions;
+using FrisScore.API.Services;
 using FrisScore.Core.Data;
 using FrisScore.Core.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -12,9 +14,17 @@ namespace FrisScore.API.Controllers;
 [Route("api/[controller]")]
 public class TournamentTeamsController : ControllerBase {
     private readonly FrisScoreDbContext _context;
+    private readonly TeamAuthorizationService _teamAuth;
 
-    public TournamentTeamsController(FrisScoreDbContext context) {
+    public TournamentTeamsController(FrisScoreDbContext context, TeamAuthorizationService teamAuth) {
         _context = context;
+        _teamAuth = teamAuth;
+    }
+
+    // Entering a team into a tournament is that team's manager's call.
+    private async Task<bool> CanEnterTeamAsync(int teamId) {
+        var role = await _teamAuth.GetRoleForTeamAsync(User.GetUserId(), teamId);
+        return role is UserRole.TeamManager or UserRole.Admin;
     }
 
     [HttpGet]
@@ -33,6 +43,8 @@ public class TournamentTeamsController : ControllerBase {
 
     [HttpPost]
     public async Task<ActionResult<TournamentTeamDto>> CreateTournamentTeam(CreateTournamentTeamDto dto) {
+        if (!await CanEnterTeamAsync(dto.TeamId)) return Forbid();
+
         var tt = new TournamentTeam {
             TournamentId = dto.TournamentId,
             TeamId = dto.TeamId
@@ -47,6 +59,9 @@ public class TournamentTeamsController : ControllerBase {
     public async Task<IActionResult> DeleteTournamentTeam(int id) {
         var tt = await _context.TournamentTeams.FindAsync(id);
         if (tt == null) return NotFound();
+
+        if (!await CanEnterTeamAsync(tt.TeamId)) return Forbid();
+
         _context.TournamentTeams.Remove(tt);
         await _context.SaveChangesAsync();
         return NoContent();

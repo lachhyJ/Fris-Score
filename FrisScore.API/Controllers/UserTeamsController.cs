@@ -1,4 +1,6 @@
 using FrisScore.API.DTOs;
+using FrisScore.API.Extensions;
+using FrisScore.API.Services;
 using FrisScore.Core.Data;
 using FrisScore.Core.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -12,9 +14,18 @@ namespace FrisScore.API.Controllers;
 [Route("api/[controller]")]
 public class UserTeamsController : ControllerBase {
     private readonly FrisScoreDbContext _context;
+    private readonly TeamAuthorizationService _teamAuth;
 
-    public UserTeamsController(FrisScoreDbContext context) {
+    public UserTeamsController(FrisScoreDbContext context, TeamAuthorizationService teamAuth) {
         _context = context;
+        _teamAuth = teamAuth;
+    }
+
+    // Membership is the root of every other role check, so only a team's own
+    // Coach/Admin may change who is on it.
+    private async Task<bool> CanManageTeamAsync(int teamId) {
+        var role = await _teamAuth.GetRoleForTeamAsync(User.GetUserId(), teamId);
+        return role is UserRole.Coach or UserRole.Admin;
     }
 
     [HttpGet]
@@ -33,6 +44,8 @@ public class UserTeamsController : ControllerBase {
 
     [HttpPost]
     public async Task<ActionResult<UserTeamDto>> CreateUserTeam(CreateUserTeamDto dto) {
+        if (!await CanManageTeamAsync(dto.TeamId)) return Forbid();
+
         var userTeam = new UserTeam {
             UserId = dto.UserId,
             TeamId = dto.TeamId,
@@ -50,6 +63,9 @@ public class UserTeamsController : ControllerBase {
     public async Task<ActionResult<UserTeamDto>> UpdateUserTeam(int id, UpdateUserTeamDto dto) {
         var userTeam = await _context.UserTeams.FindAsync(id);
         if (userTeam == null) return NotFound();
+
+        if (!await CanManageTeamAsync(userTeam.TeamId)) return Forbid();
+
         userTeam.Role = dto.Role;
         userTeam.EndDate = dto.EndDate;
         await _context.SaveChangesAsync();
@@ -60,6 +76,9 @@ public class UserTeamsController : ControllerBase {
     public async Task<IActionResult> DeleteUserTeam(int id) {
         var userTeam = await _context.UserTeams.FindAsync(id);
         if (userTeam == null) return NotFound();
+
+        if (!await CanManageTeamAsync(userTeam.TeamId)) return Forbid();
+
         _context.UserTeams.Remove(userTeam);
         await _context.SaveChangesAsync();
         return NoContent();

@@ -28,7 +28,12 @@ public class AttendancesController : ControllerBase {
     [HttpGet]
     public async Task<ActionResult<IEnumerable<AttendanceDto>>> GetAttendances(
         [FromQuery] int? eventId, [FromQuery] int? userId) {
-        var query = _context.Attendances.AsQueryable();
+        var callerId = User.GetUserId();
+
+        // Only rows for events on teams the caller is currently a member of.
+        var query = _context.Attendances.Where(a => _context.UserTeams.Any(ut =>
+            ut.UserId == callerId && ut.EndDate == null && ut.TeamId == a.Event.TeamId));
+
         if (eventId is not null) query = query.Where(a => a.EventId == eventId);
         if (userId is not null) query = query.Where(a => a.UserId == userId);
         return await query.Select(ToDto).ToListAsync();
@@ -45,12 +50,19 @@ public class AttendancesController : ControllerBase {
     public async Task<ActionResult<AttendanceDto>> CreateAttendance(CreateAttendanceDto dto) {
         var userId = User.GetUserId();
 
-        // Users can only mark their own attendance
-        if (dto.UserId != userId) return Forbid();
-
-        // Must be a member of the team
+        // Caller must be on the event's team.
         var role = await _teamAuth.GetRoleForEventAsync(userId, dto.EventId);
         if (role is null) return Forbid();
+
+        // Players mark only themselves; a Coach/Admin may also record a status for
+        // any other member of that team (the manual override).
+        var isSelf = dto.UserId == userId;
+        var isCoach = role is UserRole.Coach or UserRole.Admin;
+        if (!isSelf && !isCoach) return Forbid();
+
+        // The player being marked has to be on the team too.
+        if (!isSelf && await _teamAuth.GetRoleForEventAsync(dto.UserId, dto.EventId) is null)
+            return Forbid();
 
         // Upsert: one row per (EventId, UserId) — re-marking updates the existing row.
         var existing = await _context.Attendances

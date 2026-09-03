@@ -1,4 +1,5 @@
 using FrisScore.API.DTOs;
+using FrisScore.API.Extensions;
 using FrisScore.Core.Data;
 using FrisScore.Core.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -31,10 +32,21 @@ public class TeamsController : ControllerBase {
         return new TeamDto(team.Id, team.Name);
     }
 
+    // Creating a team also makes the creator its Coach. Without this, guarding
+    // UserTeams writes to a team's own Coach/Admin would leave a new team with no
+    // one able to add members to it.
     [HttpPost]
     public async Task<ActionResult<TeamDto>> CreateTeam(CreateTeamDto dto) {
         var team = new Team { Name = dto.Name };
         _context.Teams.Add(team);
+
+        _context.UserTeams.Add(new UserTeam {
+            Team = team,
+            UserId = User.GetUserId(),
+            Role = UserRole.Coach,
+            StartDate = DateOnly.FromDateTime(DateTime.UtcNow),
+        });
+
         await _context.SaveChangesAsync();
         var result = new TeamDto(team.Id, team.Name);
         return CreatedAtAction(nameof(GetTeam), new { id = team.Id }, result);

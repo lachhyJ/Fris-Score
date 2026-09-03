@@ -17,6 +17,13 @@ public class TeamAuthorizationService {
         return membership?.Role;
     }
 
+    // "Is this user an organiser somewhere" — for globally-scoped entities like
+    // Tournament that aren't owned by any one team.
+    public async Task<bool> HasRoleOnAnyTeamAsync(int userId, params UserRole[] roles) {
+        return await _context.UserTeams
+            .AnyAsync(ut => ut.UserId == userId && ut.EndDate == null && roles.Contains(ut.Role));
+    }
+
     public async Task<UserRole?> GetRoleForEventAsync(int userId, int eventId) {
         var teamId = await _context.Events
             .Where(e => e.Id == eventId)
