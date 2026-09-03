@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '@/api/client'
 import { useAuth } from '@/contexts/AuthContext'
 import { AddTrainingDialog } from '@/components/AddTrainingDialog'
+import { AddGameDialog } from '@/components/AddGameDialog'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
@@ -63,12 +64,16 @@ export function CalendarPage() {
   useEffect(() => { load() }, [load])
 
   const canAddTraining = hasRole('Coach') || hasRole('Admin')
+  const canAddGame = hasRole('TeamManager') || hasRole('Admin')
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Calendar</h1>
-        {canAddTraining && <AddTrainingDialog onCreated={load} />}
+        <div className="flex items-center gap-2">
+          {canAddGame && <AddGameDialog onCreated={load} />}
+          {canAddTraining && <AddTrainingDialog onCreated={load} />}
+        </div>
       </div>
       <Separator />
 
@@ -80,8 +85,8 @@ export function CalendarPage() {
         <div className="text-center py-16 text-muted-foreground">
           <p className="text-lg font-medium">No upcoming events</p>
           <p className="text-sm mt-1">
-            {canAddTraining
-              ? 'Add a training session to get started.'
+            {canAddTraining || canAddGame
+              ? 'Add a session or game to get started.'
               : 'Check back later or ask your coach to add sessions.'}
           </p>
         </div>
