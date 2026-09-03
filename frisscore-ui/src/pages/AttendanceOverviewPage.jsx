@@ -3,9 +3,6 @@ import { api } from '@/api/client'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from '@/components/ui/table'
 import { Separator } from '@/components/ui/separator'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
@@ -51,12 +48,14 @@ export function AttendanceOverviewPage() {
   }, [])
 
   const session = sessions.find(s => s.id.toString() === selectedSession)
-  const teamId = session?.teamId
 
   // The roster is every active member of the session's team, not just the players
   // who responded — a coach needs to see and fill in the silent ones.
   const loadRoster = useCallback(async () => {
-    if (!selectedSession || teamId == null) return
+    const current = sessions.find(s => s.id.toString() === selectedSession)
+    if (!selectedSession || current == null) return
+    const teamId = current.teamId
+
     setRosterLoading(true)
     try {
       const [memberships, users, attendances] = await Promise.all([
@@ -83,7 +82,7 @@ export function AttendanceOverviewPage() {
     } finally {
       setRosterLoading(false)
     }
-  }, [selectedSession, teamId])
+  }, [sessions, selectedSession])
 
   useEffect(() => { loadRoster() }, [loadRoster])
 
@@ -154,51 +153,43 @@ export function AttendanceOverviewPage() {
               ) : roster.length === 0 ? (
                 <p className="text-muted-foreground text-sm">No players on this team yet.</p>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Player</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Set status</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {roster.map(r => (
-                      <TableRow key={r.userId}>
-                        <TableCell>{r.name}</TableCell>
-                        <TableCell>
-                          {r.status ? (
-                            <span className="flex items-center gap-2">
-                              <Badge variant={STATUS_VARIANTS[r.status] ?? 'secondary'}>
-                                {r.status}
-                              </Badge>
-                              {r.markedByCoach && (
-                                <span className="text-xs text-muted-foreground">set by coach</span>
-                              )}
-                            </span>
-                          ) : (
-                            <span className="text-sm text-muted-foreground">No response</span>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-1 justify-end flex-wrap">
-                            {STATUS_OPTIONS.map(status => (
-                              <Button
-                                key={status}
-                                size="sm"
-                                variant={r.status === status ? 'default' : 'outline'}
-                                disabled={saving[r.userId]}
-                                onClick={() => setStatus(r.userId, status)}
-                              >
-                                {status}
-                              </Button>
-                            ))}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <div className="flex flex-col">
+                  {roster.map(r => (
+                    <div
+                      key={r.userId}
+                      className="flex flex-col gap-2 border-b border-border py-3 last:border-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                    >
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <span className="font-medium">{r.name}</span>
+                        {r.status ? (
+                          <>
+                            <Badge variant={STATUS_VARIANTS[r.status] ?? 'secondary'}>
+                              {r.status}
+                            </Badge>
+                            {r.markedByCoach && (
+                              <span className="text-xs text-muted-foreground">set by coach</span>
+                            )}
+                          </>
+                        ) : (
+                          <span className="text-sm text-muted-foreground">No response</span>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+                        {STATUS_OPTIONS.map(status => (
+                          <Button
+                            key={status}
+                            size="sm"
+                            variant={r.status === status ? 'default' : 'outline'}
+                            disabled={saving[r.userId]}
+                            onClick={() => setStatus(r.userId, status)}
+                          >
+                            {status}
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               )}
             </CardContent>
           </Card>

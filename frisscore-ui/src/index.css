@@ -128,3 +128,12 @@
     @apply font-sans;
     }
 }
+/* Touch devices need a 44px minimum hit area; the shared button scale tops out
+   at 32px, which is fine with a mouse but not a thumb. Only raises the target,
+   never the desktop visual size. */
+@media (pointer: coarse) {
+  [data-slot="button"],
+  [data-slot="select-trigger"] {
+    min-height: 44px;
+  }
+}
