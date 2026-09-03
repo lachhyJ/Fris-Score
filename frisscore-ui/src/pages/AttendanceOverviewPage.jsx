@@ -59,6 +59,11 @@ export function AttendanceOverviewPage() {
   if (error) return <p className="text-destructive">{error}</p>
 
   const currentSession = sessions.find(s => s.id.toString() === selectedSession)
+  // Base UI's <Select.Value> renders the raw value unless Select.Root gets `items`.
+  const sessionItems = sessions.map(s => ({
+    value: s.id.toString(),
+    label: `${s.title || 'Training'} — ${formatDate(s.startTime)}`,
+  }))
 
   return (
     <div className="flex flex-col gap-4">
@@ -71,15 +76,13 @@ export function AttendanceOverviewPage() {
         <>
           <div className="flex items-center gap-3">
             <span className="text-sm font-medium">Session</span>
-            <Select value={selectedSession} onValueChange={setSelectedSession}>
+            <Select items={sessionItems} value={selectedSession} onValueChange={setSelectedSession}>
               <SelectTrigger className="w-64">
-                <SelectValue />
+                <SelectValue placeholder="Select a session" />
               </SelectTrigger>
               <SelectContent>
-                {sessions.map(s => (
-                  <SelectItem key={s.id} value={s.id.toString()}>
-                    {(s.title || 'Training')} — {formatDate(s.startTime)}
-                  </SelectItem>
+                {sessionItems.map(item => (
+                  <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
                 ))}
               </SelectContent>
             </Select>

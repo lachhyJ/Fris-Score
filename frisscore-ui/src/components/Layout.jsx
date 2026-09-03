@@ -15,29 +15,32 @@ export function Layout({ children }) {
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b">
-        <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-6">
+        <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 sm:gap-6 min-w-0">
             <Link to="/" className="font-semibold text-lg tracking-tight">
               FrisScore
             </Link>
-            <nav className="flex items-center gap-4 text-sm">
+            <nav className="flex items-center gap-3 sm:gap-4 text-sm">
               <Link to="/calendar" className="text-muted-foreground hover:text-foreground transition-colors">
                 Calendar
               </Link>
-              {user?.roles?.includes('Coach') && (
-                <Link to="/attendance" className="text-muted-foreground hover:text-foreground transition-colors">
-                  Attendance
+              <Link to="/attendance" className="text-muted-foreground hover:text-foreground transition-colors">
+                Attendance
+              </Link>
+              {(user?.roles?.includes('Coach') || user?.roles?.includes('Admin')) && (
+                <Link to="/attendance/overview" className="text-muted-foreground hover:text-foreground transition-colors">
+                  Overview
                 </Link>
               )}
             </nav>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {user && (
               <>
-                <span className="text-sm text-muted-foreground">{user.email}</span>
+                <span className="hidden md:inline text-sm text-muted-foreground truncate max-w-[16ch]">{user.email}</span>
                 {user.roles?.map(r => (
-                  <Badge key={r} variant="secondary" className="text-xs">{r}</Badge>
+                  <Badge key={r} variant="secondary" className="hidden sm:inline-flex text-xs">{r}</Badge>
                 ))}
                 <Button variant="ghost" size="sm" onClick={handleLogout}>
                   Sign out
